@@ -677,13 +677,13 @@ async function idle(L){
 // ---------- 업무 흐름: 대표 → 팀장 → 꼬마 직원 ----------
 function approve(ch,auto){if(!ch.alert)return;if(LIVE){say(ch,'Claude Code 창에서 승인해 주세요',2200);return}ch.alert=false;ch.state='일하는 중';ch.okRes&&ch.okRes();log(ch.fo,`${ch.fo.F.p[ch.team]} ${ch.label}: ${auto?'자동 승인(데모)':'대표 승인'} 후 계속`);say(ch,'감사합니다!',1400);render()}
 async function work(k,dur,needOk){
- k.typing=true;k.state='일하는 중';k.prog=0;const sc=k.fo.pods[k.team].screens[k.slot];sc.material=scrOn;
+ k.typing=true;k.state='일하는 중';k.prog=0;const sc=k.fo.pods[k.team].screens[k.slot];if(sc)sc.material=scrOn;
  const t0=performance.now();let asked=false,pause=0;
  while(k.prog<1){await wait(300);
   if(needOk&&!asked&&k.prog>.45){asked=true;k.typing=false;k.alert=true;k.state='승인 대기';k.act='이 명령 실행해도 될까요?';log(k.fo,`${k.fo.F.p[k.team]} ${k.label}: 승인 대기`);render();
    const p0=performance.now();await new Promise(r=>{k.okRes=r;setTimeout(()=>{if(k.alert&&$('demo').checked)approve(k,true)},15000)});pause+=performance.now()-p0;k.typing=true;continue}
   k.prog=Math.min(1,(performance.now()-t0-pause)/dur);if(Math.random()<.12)k.act=DOING[(Math.random()*DOING.length)|0]}
- k.typing=false;k.prog=null;sc.material=scrOff;k.act=`${k.role} 끝`;k.state='보고 대기'}
+ k.typing=false;k.prog=null;if(sc)sc.material=scrOff;k.act=`${k.role} 끝`;k.state='보고 대기'}
 async function run(fo,ti,task,mode,n){
  const pd=fo.pods[ti],L=pd.leadCh,name=fo.F.p[ti];pd.busy=true;pd.task=task;render();
  log(fo,`대표 → ${name} 팀장: ${task}`);L.state='일하는 중';L.act='지시 받음';
@@ -691,7 +691,7 @@ async function run(fo,ti,task,mode,n){
  L.act='업무 순서 설계 중';say(L,'업무 순서를 설계할게요',1800);await wait(1900);
  const roles=pd.skills.slice(0,n);
  say(L,mode=='seq'?`순차: ${roles.join(' → ')}`:`병렬: ${n}명 동시에`,2400);log(fo,`${name} 팀장: ${mode=='seq'?'순차':'병렬'} 작업, 직원 ${n}명 호출`);
- pd.lead.material=scrOn;L.act='직원 호출';
+ if(pd.lead)pd.lead.material=scrOn;L.act='직원 호출';
  const kids=[];
  for(let k=0;k<n;k++){openElev(fo);const c=mkCh(fo,ti,'kid',k);c.slot=k;c.role=roles[k];c.state='출근 중';c.act=`${roles[k]} 맡음`;c.g.position.set(DOORW[0],0,DOORW[1]);face(c,0);kids.push(c);pd.kids=kids;
   say(c,'출근했습니다!',1500);log(fo,`${name} ${c.label} 출근 (${roles[k]})`);render();
@@ -708,7 +708,7 @@ async function run(fo,ti,task,mode,n){
  for(const c of kids){say(c,`${c.role} 완료했습니다`,1500);c.state='보고 중';await wait(1600);say(L,'수고했어요!',1100);log(fo,`${name} ${c.label} 보고 완료`);await wait(900)}
  for(const c of kids){c.state='퇴근 중';say(c,'퇴근합니다!',1600);log(fo,`${name} ${c.label} 퇴근`);
   walk(c,DOORW[0],DOORW[1]).then(()=>{openElev(fo);fo.g.remove(c.g);fo.chars.splice(fo.chars.indexOf(c),1);render()});await wait(500)}
- pd.lead.material=scrOff;say(L,'결과물 보관함에 올렸어요',2400);log(fo,`${name} 팀장 → 대표: "${task}" 결과물 ${n}개, 최종 확인 요청`);
+ if(pd.lead)pd.lead.material=scrOff;say(L,'결과물 보관함에 올렸어요',2400);log(fo,`${name} 팀장 → 대표: "${task}" 결과물 ${n}개, 최종 확인 요청`);
  pd.done++;OUT.unshift({fo,name,task,n,mode,ok:false});drawOut();
  pd.kids=[];pd.busy=false;pd.task='';L.state='쉬는 중';L.act='';render()}
 
@@ -719,7 +719,7 @@ function syncTeam(fo,pd,ti,P){
  const L=pd.leadCh,s=P.session,name=fo.F.p[ti];pd.live=P;
  pd.skills=P.agents.map(a=>a.name);pd.agentInfo=Object.fromEntries(P.agents.map(a=>[a.name,a.desc]));
  if(s&&!L.present){L.present=true;L.leaving=false;L.goal=null;L.g.visible=true;L.g.position.set(DOORW[0],0,DOORW[1]);face(L,0);openElev(fo);L.state='출근 중';L.act='';say(L,'출근했습니다!',1500);log(fo,`${name} 팀장 출근 (세션 열림)`)}
- if(!s&&L.present&&!L.leaving){L.leaving=true;pd.busy=true;pd.task='퇴근하는 중';L.alert=false;L.typing=false;pd.lead.material=scrOff;L.state='퇴근 중';say(L,'퇴근합니다!',1500);log(fo,`${name} 팀장 퇴근 (세션 닫힘)`);L.goal='out';
+ if(!s&&L.present&&!L.leaving){L.leaving=true;pd.busy=true;pd.task='퇴근하는 중';L.alert=false;L.typing=false;if(pd.lead)pd.lead.material=scrOff;L.state='퇴근 중';say(L,'퇴근합니다!',1500);log(fo,`${name} 팀장 퇴근 (세션 닫힘)`);L.goal='out';
   walk(L,DOORW[0],DOORW[1]).then(ok=>{if(ok===false)return;openElev(fo);L.g.visible=false;L.present=false;L.leaving=false;pd.busy=false;L.goal=null})}
  const st=s?s.state:'off';
  if(L.present&&!L.leaving){
