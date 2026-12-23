@@ -1,0 +1,5 @@
+# 작업 상태·기록은 올리지 않는다
+cloud/
+*.jsonl
+*.bak*
+node_modules/
