@@ -126,7 +126,8 @@ details{font-size:13px;color:var(--dim)}summary{cursor:pointer;color:var(--ink);
 </section>
 <section class="card" id="tcard" hidden></section>
 <section class="card">
-<h2>업무 지시 <small>대표 → 팀장</small></h2>
+<h2>업무 지시 체험 <small>데모</small></h2>
+<p class="note">예시 직원이 움직이는 데모예요. 여기에 적은 내용은 실제 Claude나 누구의 PC에도 전달되지 않아요.</p>
 <form id="f">
 <label for="team">어느 팀장에게?</label>
 <select id="team"></select>
@@ -162,13 +163,13 @@ details{font-size:13px;color:var(--dim)}summary{cursor:pointer;color:var(--ink);
 <li>Claude 데스크톱 앱 Code 탭에서 프로젝트 폴더로 새 세션을 열면 그 세션이 팀장으로 출근해요.</li>
 <li>직원은 프로젝트의 <code>.claude/agents/*.md</code> 파일 하나하나예요. "보고서팀에 ○○ 스킬 넣어줘"처럼 말로 고치면 파일이 바뀌어요.</li>
 <li>새 팀은 직원 파일을 만들고 팀장 명부(CLAUDE.md)에 한 줄 추가하면 돼요.</li>
-<li>세션 상태는 Claude Code 훅으로 로컬 서버에 기록해 이 화면에 띄워요. 다음 단계에서 연결할 수 있어요.</li>
+<li>세션 상태는 Claude Code 훅으로 내 PC의 로컬 서버에 기록해 이 화면에 띄워요. 설치 방법은 <a href="https://github.com/ds5tar/ai-office" style="color:var(--acc)">깃허브 저장소</a>에 있어요.</li>
 </ol></details>
 </section>
 <section class="card">
 <h2>활동 로그</h2>
 <ul id="log"></ul>
-<p class="note">연출용 시뮬레이션입니다. 팀별 직원(스킬) 구성은 예시이고, 실제 Claude Code 세션과는 아직 연결되지 않았어요.</p>
+<p class="note">연출용 시뮬레이션입니다. 팀별 직원(스킬) 구성은 예시이고, 실제 Claude Code 세션과는 연결되지 않았어요.</p>
 </section>
 </aside>
 </div>
@@ -228,7 +229,7 @@ const cam=new T.PerspectiveCamera(40,1,.1,300);
 const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*.48;ctl.minDistance=4;ctl.maxDistance=140;
 const HEMI=new T.HemisphereLight('#fff8f0','#8a8078',.6);scene.add(HEMI);
 // 실제 창고형 공간에서 찍은 HDR 조명(CC0)으로 반사·간접광을 준다. 못 불러오면 구운 방 환경을 그대로 쓴다
-new T.EXRLoader().load('/assets/warehouse.exr',h=>{h.mapping=T.EquirectangularReflectionMapping;scene.environment=h;scene.environmentIntensity=.9},undefined,()=>{});
+new T.EXRLoader().load('assets/warehouse.exr',h=>{h.mapping=T.EquirectangularReflectionMapping;scene.environment=h;scene.environmentIntensity=.9},undefined,()=>{});
 const sun=new T.DirectionalLight('#fff0e0',3.0);sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=3;
 Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:50});scene.add(sun,sun.target);
 function fit(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
@@ -415,7 +416,7 @@ function bookshelf(g,x,z,len,h=1.8){const n=Math.round(len/.6);B(g,.03,h,len,OAK
  for(let i=0;i<n;i++)for(let r=0;r<5;r++){let zz=z-len/2+i*len/n+.05;const y=.06+r*h/5;B(g,.32,.02,len/n-.02,OAK2,x+.01,y-.02,zz+len/n/2-.06,false);
   while(zz<z-len/2+(i+1)*len/n-.1){const w=.03+Math.abs((i*7+r*3+zz*40)|0)%3*.012,hh=h/5*(.55+Math.abs(((i+r)*13+zz*97)|0)%4*.08);B(g,.22,hh,w,BK[Math.abs(((i*5+r*3)+zz*53)|0)%BK.length],x+.03,y,zz+w/2,false);zz+=w+.005}}}
 const GL=new T.GLTFLoader(),GC2={};
-function glb(g,u,x,z,size,ry=0,y=0){(GC2[u]=GC2[u]||new Promise(r=>GL.load('/assets/'+u,r,undefined,()=>r(null)))).then(src=>{if(!src)return;const o=src.scene.clone(true);
+function glb(g,u,x,z,size,ry=0,y=0){(GC2[u]=GC2[u]||new Promise(r=>GL.load('assets/'+u,r,undefined,()=>r(null)))).then(src=>{if(!src)return;const o=src.scene.clone(true);
  const bb=new T.Box3().setFromObject(o),sz=bb.getSize(new T.Vector3());o.scale.setScalar(size/Math.max(sz.x,sz.z));const b2=new T.Box3().setFromObject(o);o.position.set(x,y-b2.min.y,z);o.rotation.y=ry;
  o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=true}});o.userData.decor=true; // 고해상도 장식은 그림자를 만들지 않아 그림자 계산 부담을 줄임
  o.visible=view>=0;g.add(o);DECOR.push(o);R.shadowMap.needsUpdate=true})}
@@ -626,7 +627,7 @@ function avWalk(o,sd){aim(o,'LeftUpLeg','LeftLeg',[0,-1,.42*sd]);aim(o,'RightUpL
  aim(o,'LeftLeg','LeftFoot',sd>0?[0,-1,.05]:[0,-.8,-.55]);aim(o,'RightLeg','RightFoot',sd>0?[0,-.8,-.55]:[0,-1,.05]);
  aim(o,'LeftArm','LeftForeArm',[.15,-1,-.3*sd]);aim(o,'RightArm','RightForeArm',[-.15,-1,.3*sd]);aim(o,'LeftForeArm','LeftHand',[.05,-.8,.35]);aim(o,'RightForeArm','RightHand',[-.05,-.8,.35])}
 // 모델 하나를 불러와 키(남 1.76·여 1.66 m)와 자세 세트를 만든다. 같은 모델은 한 번만 받는다
-function avLoad(nm){return AVC[nm]=AVC[nm]||new Promise(r=>GL.load('/assets/people/'+nm+'.glb',g=>{const o=T.SkClone(g.scene);
+function avLoad(nm){return AVC[nm]=AVC[nm]||new Promise(r=>GL.load('assets/people/'+nm+'.glb',g=>{const o=T.SkClone(g.scene);
  const bb=new T.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y,k=(/^Female/.test(nm)?1.66:1.76)/h;
  const pel=g.scene.getObjectByName('Bip01_Pelvis');g.scene.updateMatrixWorld(true);const ph=(new T.Vector3().setFromMatrixPosition(pel.matrixWorld).y-bb.min.y)*k;
  const R=avSnap(o),P=f=>{AVB.forEach((n,i)=>{const b=o.getObjectByName(BN[n]);if(b)b.quaternion.copy(R[i])});o.updateMatrixWorld(true);f(o);return avSnap(o)};
