@@ -39,6 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #elev button.w[aria-pressed=true],#elev button.a[aria-pressed=true]{background:var(--acc);color:#1b1208;box-shadow:inset 0 0 0 3px #2fbf75}
 #elev button.a[aria-pressed=true]{box-shadow:inset 0 0 0 3px #ff5a5f}
 @keyframes wk{50%{filter:brightness(1.35)}}
+#okBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,88%);background:#14161bf2;border:2px solid #ff5a5f;border-radius:14px;padding:16px 18px;color:#eef;font-size:14px;line-height:1.55;box-shadow:0 12px 40px #000a;z-index:5}#okBox[hidden]{display:none}#okBox h3{margin:0 0 8px;font-size:17px;color:#ff8a8d}#okBox p{margin:6px 0}#okBox b{color:#fff}#okBox .w{color:#ffd27a}#okBox button{margin-top:10px;padding:6px 16px;border-radius:8px;border:0;background:#ff5a5f;color:#fff;font-weight:700;cursor:pointer}
 #hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#0d0f12b8;backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:99px;padding:4px 14px;font-size:13px;color:var(--dim);white-space:nowrap}
 aside{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:12px}
 .card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card);box-shadow:0 1px 0 #ffffff08 inset,0 8px 24px #0006}
@@ -116,6 +117,7 @@ details{font-size:13px;color:var(--dim)}summary{cursor:pointer;color:var(--ink);
 <canvas id="cv" aria-label="AI 사무실 3D 화면"></canvas>
 <div id="elev" role="group" aria-label="엘리베이터"></div>
 <div id="hint">드래그 회전 · 휠 확대 · 층이나 직원을 누르세요</div>
+<div id="okBox" role="dialog" aria-live="polite" hidden></div>
 </div>
 <aside>
 <section class="card" id="org">
@@ -145,7 +147,7 @@ details{font-size:13px;color:var(--dim)}summary{cursor:pointer;color:var(--ink);
 <section class="card">
 <h2 id="tTitle">팀 현황</h2>
 <ul id="teams"></ul>
-<div id="legend"><span><b style="color:#ff8a4c">●</b> 일하는 중</span><span><b style="color:#ff5a5f">●</b> 승인 대기 (직원을 누르면 승인)</span><span><b style="color:#6fe0a0">●</b> 쉬는 중</span></div>
+<div id="legend"><span><b style="color:#ff8a4c">●</b> 일하는 중</span><span><b style="color:#ff5a5f">●</b> 승인 대기 (손든 직원을 눌러 보세요)</span><span><b style="color:#6fe0a0">●</b> 쉬는 중</span></div>
 </section>
 <section class="card">
 <h2>결과물 보관함 <small>마지막 확인은 대표가</small></h2>
@@ -245,8 +247,15 @@ function rr(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);
 // 글자 스프라이트(내용이 바뀔 때만 다시 그림)
 function Tag(h=.3){const c=document.createElement('canvas'),x=c.getContext('2d'),tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;
  const s=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true}));s.renderOrder=10;s.userData.k='';
+ // 여러 줄 카드: 줄마다 [글, 바탕색, 글색]. 한 사람 위에 상자 하나만 띄우기 위해 이름·상태·말을 한 장에 그린다
+ s.lines=L=>{const k=JSON.stringify(L);if(k==s.userData.k)return;s.userData.k=k;const fs=40,lh=fs*1.42,gap=6;x.font=`700 ${fs}px "Pretendard","Noto Sans KR",sans-serif`;
+  const w=Math.ceil(Math.max(...L.map(l=>x.measureText(l[0]).width))+fs*.9),hh=Math.ceil(L.length*(lh+gap)-gap);if(c.width!=w||c.height!=hh)tx.dispose();c.width=w;c.height=hh;
+  L.forEach((l,i)=>{x.font=`${i?600:700} ${fs}px "Pretendard","Noto Sans KR",sans-serif`;const lw=i?w:Math.ceil(x.measureText(l[0]).width+fs*.9),y=i*(lh+gap);
+   x.fillStyle=l[1];rr(x,(w-lw)/2,y,lw,lh,14);x.fill();x.fillStyle=l[2];x.textBaseline='middle';x.textAlign=i?'left':'center';x.fillText(l[0],i?fs*.45:w/2,y+lh*.52)});
+  tx.needsUpdate=true;s.scale.set(h*w/(fs*1.45),h*hh/(fs*1.45),1);s.center.set(.5,0)};
  s.set=(txt,bg='#ff8a4c',fg='#2a1206',tail=false)=>{const k=txt+bg+fg+tail;if(k==s.userData.k)return;s.userData.k=k;
   const fs=44;x.font=`700 ${fs}px "Pretendard","Noto Sans KR",sans-serif`;const w=Math.ceil(x.measureText(txt).width+fs*.9),hh=Math.ceil(fs*1.45+(tail?14:0));
+  if(c.width!=w||c.height!=hh)tx.dispose(); // 크기가 바뀌면 GPU 텍스처를 새로 만들어야 글자가 늘어나지 않는다
   c.width=w;c.height=hh;x.font=`700 ${fs}px "Pretendard","Noto Sans KR",sans-serif`;x.fillStyle=bg;rr(x,0,0,w,fs*1.45,16);x.fill();
   if(tail){x.beginPath();x.moveTo(w/2-12,fs*1.45-1);x.lineTo(w/2,hh);x.lineTo(w/2+12,fs*1.45-1);x.fill()}
   x.fillStyle=fg;x.textBaseline='middle';x.textAlign='center';x.fillText(txt,w/2,fs*.74);tx.needsUpdate=true;s.scale.set(h*w/(fs*1.45),h*hh/(fs*1.45),1);s.center.set(.5,0)};
@@ -310,7 +319,7 @@ const LEAFG=(()=>{const n=8,p=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,w=.21*M
 const SPIKE=new T.ConeGeometry(.014,.085,5);
 // 흰 화분(아래가 좁은 둥근 화분) 모양
 const POTG=new T.LatheGeometry([[0,0],[.15,0],[.19,.06],[.215,.2],[.21,.34],[.195,.4],[.18,.4]].map(([a,b])=>new T.Vector2(a,b)),24);
-const LAMPM=new T.MeshStandardMaterial({color:'#fff4dc',emissive:'#ffd79a',emissiveIntensity:.9,roughness:.6});
+const LAMPM=new T.MeshStandardMaterial({color:'#fff4dc',emissive:'#ffd79a',emissiveIntensity:2.2,roughness:.6}); // 스탠드 갓이 환하게(사용자 "더 밝게")
 
 // ---------- 층 배치(모든 층 공통): frog-office(MIT) 원본 사무실 그림을 3D로 다시 세움 ----------
 // 원본 그림(1536×1024)을 원근 카메라로 찍은 사진으로 보고 벽 모서리로 카메라를 역산했다(벽 높이 2.8m, 오차 약 13px).
@@ -398,7 +407,15 @@ function armchair(g,x,z,r){const c=new T.Group();c.position.set(x,0,z);c.rotatio
  B(c,.72,.22,.66,SAGE,0,.14,0);B(c,.6,.1,.56,SAGE2,0,.36,.04);B(c,.72,.5,.14,SAGE,0,.36,-.27);for(const s of [-1,1])B(c,.12,.26,.6,SAGE,s*.3,.36,0);
  for(const a of [-1,1])for(const b of [-1,1])Cyl(c,.02,.015,.14,OAK2,a*.3,0,b*.26,6)}
 function roundTable(g,x,z,r=.42){Cyl(g,r,r,.035,OAK,x,.72,z,32);Cyl(g,.035,.035,.72,OAK2,x,0,z,10);Cyl(g,.22,.24,.03,OAK2,x,0,z,20)}
-function floorLamp(g,x,z){Cyl(g,.15,.15,.025,BLK,x,0,z,16);Cyl(g,.012,.012,1.45,BLK,x,0,z,6);Cyl(g,.15,.19,.28,LAMPM,x,1.42,z,20)}
+// 긴 스탠드(벽걸이 조명 대신, 사용자 요청): 높이 2.1m 기둥에 갓
+let HALOM=null; // 스탠드 갓 둘레 빛 번짐(가산 혼합 스프라이트)
+function halo(g,x,y,z,sc){HALOM=HALOM||new T.SpriteMaterial({map:cvTex(128,128,(c,w,h)=>{const r=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,214,150,.85)');r.addColorStop(.35,'rgba(255,190,110,.35)');r.addColorStop(1,'rgba(255,190,110,0)');c.fillStyle=r;c.fillRect(0,0,w,h)}),blending:T.AdditiveBlending,depthWrite:false,transparent:true});
+ const s=new T.Sprite(HALOM);s.position.set(x,y,z);s.scale.set(sc,sc,1);g.add(s)}
+function tallLamp(g,x,z){Cyl(g,.17,.17,.025,BLK,x,0,z,16);Cyl(g,.014,.014,1.95,BLK,x,0,z,6);Cyl(g,.13,.2,.3,LAMPM,x,1.9,z,20);halo(g,x,2.0,z,1.9)}
+// 스탠드 칠판(벽 화이트보드 대신, 사용자 요청): 바퀴 달린 두 다리에 흰 판
+function boardStand(g,x,z){B(g,2.2,1.15,.04,'#f7f7f5',x,.85,z);B(g,2.26,1.21,.03,'#c9cbcf',x,.82,z-.01,false);B(g,2.0,.04,.08,STEEL,x,.82,z+.05,false);
+ for(const s of [-1,1]){B(g,.05,2.05,.05,STEEL,x+s*1.15,0,z);B(g,.06,.04,.6,STEEL,x+s*1.15,.04,z);for(const t of [-1,1])Cyl(g,.035,.035,.04,BLK,x+s*1.15,0,z+t*.27,10)}}
+function floorLamp(g,x,z){Cyl(g,.15,.15,.025,BLK,x,0,z,16);Cyl(g,.012,.012,1.45,BLK,x,0,z,6);Cyl(g,.15,.19,.28,LAMPM,x,1.42,z,20);halo(g,x,1.55,z,1.5)}
 // 큰 화분: 흰 둥근 화분에 길쭉한 잎이 사방으로 뻗는 관엽식물(frog-office 화분 모양)
 const LEAFN=(()=>{const n=10,p=[],ix=[];for(let i=0;i<=n;i++){const t=i/n,w=.1*Math.pow(Math.sin(Math.PI*Math.min(1,t*1.04)),.6),y=t,z=.3*t*t;
  p.push(-w,y,z+.01,0,y,z-.008,w,y,z+.01)}for(let i=0;i<n;i++){const a=i*3,b=a+3;ix.push(a,b,a+1,b,b+1,a+1,a+1,b+1,a+2,b+1,b+2,a+2)}
@@ -493,7 +510,7 @@ function frogDesk(p,i,used){const st=DS[i],cx=st.x+OX+DDIR[0]*.42,cz=st.z+OZ+DDI
  B(g,.44,.015,.14,BLK,-.02,.745,.08,false);B(g,.24,.004,.2,'#202225',.34,.745,.08,false);Cyl(g,.02,.02,.03,BLK,.34,.75,.08,8);
  succulent(g,-w/2+.12,.745,-.18,1.15,POT);succulent(g,w/2-.12,.745,-.2,1.15,POT2);
  chair(p,st.x+OX+DDIR[0]*.02,st.z+OZ+DDIR[1]*.02,DESKR);return used?s:s}
-const WARM=[[-.7,1.9,2.9,1.6,5],[-.6,1.7,12.1,1.2,4],[4.1,1.6,14.2,1.0,4],[7.6,2.3,-1.0,1.3,5]].map(([x,y,z,i,d])=>{const l=new T.PointLight('#ffc98a',0,d,1.6);l.position.set(x-OX,y,z-OZ);l.userData.i=i;scene.add(l);return l}); // 층 화면 따뜻한 조명(보는 층으로 옮김)
+const WARM=[[-.7,1.9,2.9,1.6,5],[-.85,1.75,12.1,2.6,5],[4.1,1.75,14.2,2.2,5],[5.75,2.15,-1.0,2.8,6],[9.45,2.15,-1.0,2.8,6]].map(([x,y,z,i,d])=>{const l=new T.PointLight('#ffc98a',0,d,1.6);l.position.set(x-OX,y,z-OZ);l.userData.i=i;scene.add(l);return l}); // 층 화면 따뜻한 조명(보는 층으로 옮김)
 function frogFloor(F,fi,g,leds){
  const r=new T.Group();r.position.set(-OX,0,-OZ);g.add(r);
  // 바닥판(두께 .3, 둘레 연한 회색)과 바닥 구역(콘크리트·원목·타일)
@@ -510,7 +527,11 @@ function frogFloor(F,fi,g,leds){
  zone(r,[[-1.2,13.9],[7.0,13.9],[7.0,15.15],[-1.2,15.15]],wd,.004);zone(r,[[6.9,13.7],[10.6,13.7],[10.6,15.4],[6.9,15.4]],wd,.004);zone(r,[[11.85,.95],[15.06,.95],[15.06,2.85],[11.85,2.85]],tl,.004);
  const edge=new T.Mesh(new T.ExtrudeGeometry(shp,{depth:.04,bevelEnabled:false}).rotateX(-Math.PI/2),M('#c9c3bb',{roughness:.7}));edge.position.y=-.34;edge.scale.set(1.004,1,1.004);r.add(edge);
  // 벽: 왼쪽 긴 벽(탕비실·라운지·서재), 뒤 벽(구석·회의실·서버실) — 원본의 베이지 벽, 꺾이는 모양 그대로
- wall(r,-1.2,15.25,-1.2,-.0);wall(r,-1.2,0,3.4,0);wall(r,3.4,0,3.4,-1.4);wall(r,3.4,-1.4,11.75,-1.4);wall(r,11.75,-1.4,11.75,.95);wall(r,11.75,.95,15.06,.95);
+ // 바깥 벽은 통유리(사용자 "현재 벽을 통유리로", 층 화면도 "원해"). 베이지 벽과 벽에 붙은 장식은 outerS 에 숨겨 둔다
+ const outerS=new T.Group(),outerG=new T.Group();r.add(outerS,outerG);
+ const OW=[[-1.2,15.25,-1.2,-.0],[-1.2,0,3.4,0],[3.4,0,3.4,-1.4],[3.4,-1.4,11.75,-1.4],[11.75,-1.4,11.75,.95],[11.75,.95,15.06,.95]];
+ OW.forEach(([a,b,c,d])=>{wall(outerS,a,b,c,d);const len=Math.hypot(c-a,d-b),n=Math.max(1,Math.round(len/1.5));for(let i=0;i<n;i++)gpanel(outerG,a+(c-a)*i/n,b+(d-b)*i/n,a+(c-a)*(i+1)/n,b+(d-b)*(i+1)/n,2.8)});
+ outerS.visible=false;outerG.visible=true; // 사용자: 층 화면 벽도 통유리로
  wall(r,-1.2,15.2,6.9,15.2,.42,.22,WALLO); // 서재 앞 낮은 턱
  // 출입문: 흰 벽 덩어리와 원목 문틀, 안쪽으로 열린 나무 문
  wall(r,10.6,15.4,10.6,15.0,2.5,.5,WALLO);B(r,.12,2.3,.08,OAK,10.6,0,14.98);B(r,.12,2.3,.08,OAK,10.6,0,14.12);B(r,.14,.1,.95,OAK,10.6,2.25,14.55);
@@ -525,13 +546,15 @@ function frogFloor(F,fi,g,leds){
  fridge(r,-.79,6.05,H);B(r,.3,.38,.32,'#1d1f23',-.95,.9,5.25);B(r,.12,.06,.06,STEEL,-.82,1.1,5.25,false);Cyl(r,.06,.05,.14,'#f4f1ec',-.95,.9,4.85,10);Cyl(r,.06,.05,.12,'#f4f1ec',-.95,.9,4.65,10);
  B(r,.28,.04,4.4,OAK,-1.06,1.62,2.9);for(let i=0;i<9;i++){if(i%3==1)succulent(r,-1.05,1.66,1.0+i*.48,1.2,POT);else Cyl(r,.04,.035,.09,'#f6f3ee',-1.05,1.66,1.0+i*.48,10)}
  B(r,.04,.02,4.4,GLOW,-1.05,1.6,2.9,false);
+ // 선반 스탠드(사용자 요청): 바닥에서 올라온 검은 기둥 셋이 선반 두 칸을 받친다
+ for(const zz of [.72,2.9,5.08])B(r,.04,2.1,.04,BLK,-1.12,0,zz);B(r,.28,.04,4.4,OAK,-1.06,2.06,2.9);
  for(const [tx,tz,cs] of [[2.9,2.2,[0,H*1.1,Math.PI*1.05,-H*.9]],[2.3,5.4,[.2,H,Math.PI,-H*1.1]]]){roundTable(r,tx,tz,.5);succulent(r,tx,.755,tz,1.3,POT);cs.forEach(a=>dchair(r,tx+Math.sin(a+Math.PI)*.72,tz+Math.cos(a+Math.PI)*.72,a))}
  plant(r,-.6,.5,1.25);plant(r,-.7,7.55,1.15);
  // 라운지: 밝은 천 소파 ㄱ자(노랑·세이지 쿠션), 타원 원목 탁자, 무늬 러그, 그림 액자 둘, 스탠드, 큰 화분
  const rg=new T.Mesh(new T.PlaneGeometry(3.4,3.2),new T.MeshStandardMaterial({color:'#f3e6cf',map:rugT,roughness:1}));rg.rotation.x=-Math.PI/2;rg.position.set(1.0,.007,10.1);rg.receiveShadow=true;r.add(rg);
  sofa(r,-.68,10.0,H,2.5);sofa(r,.45,12.95,Math.PI,1.9);
  {const ct=new T.Mesh(new T.CylinderGeometry(.6,.6,.05,40),OAK);ct.scale.z=.55;ct.position.set(1.35,.42,10.0);ct.rotation.y=H;ct.castShadow=true;r.add(ct);for(const s of [-1,1])for(const q of [-1,1])Cyl(r,.02,.016,.42,OAK2,1.35+q*.15,0,10.0+s*.35,6);succulent(r,1.3,.445,10.15,1.5,POT);B(r,.22,.05,.28,'#efe8da',1.4,.445,9.75,false)}
- art(r,-1.085,1.45,9.35,H,.72,.85,[['#c9a978',.35,.1,.55,.45],['#6c8a72',.62,.35,.5,.5],['#e7d9c0',.3,.6,.4,.3]]);art(r,-1.085,1.45,10.55,H,.72,.85,[['#5f7d66',.45,.2,.7,.55],['#d8c39b',.6,.6,.5,.3]]);
+ art(outerS,-1.085,1.45,9.35,H,.72,.85,[['#c9a978',.35,.1,.55,.45],['#6c8a72',.62,.35,.5,.5],['#e7d9c0',.3,.6,.4,.3]]);art(outerS,-1.085,1.45,10.55,H,.72,.85,[['#5f7d66',.45,.2,.7,.55],['#d8c39b',.6,.6,.5,.3]]);
  floorLamp(r,-.85,12.1);plant(r,-.7,13.2,1.0);
  // 서재: 긴 책장(라운지와 나눔), 왼쪽 벽 작은 책장, 초록 안락의자 둘, 둥근 탁자, 스탠드, 화분
  bookcase(r,1.8,13.75,0,6.0,1.85,1);bookcase(r,-1.0,14.6,H,1.1,1.5,0);
@@ -541,7 +564,7 @@ function frogFloor(F,fi,g,leds){
  const rg3=new T.Mesh(new T.PlaneGeometry(5.0,2.6),new T.MeshStandardMaterial({color:'#eadcc2',map:rugT,roughness:1}));rg3.rotation.x=-Math.PI/2;rg3.position.set(7.6,.007,.25);r.add(rg3);
  B(r,3.4,.06,1.05,OAK,7.6,.71,.25);for(const a of [-1,1])for(const b of [-1,1])B(r,.06,.71,.06,BLK,7.6+a*1.55,0,.25+b*.42);
  [6.4,7.2,8.0,8.8].forEach(x=>{dchair(r,x,-.55,0);dchair(r,x,1.05,Math.PI)});succulent(r,7.3,.77,.2,1.4,POT);succulent(r,7.65,.77,.32,1.3,POT);
- B(r,2.9,1.2,.05,'#f7f7f5',7.6,1.0,-1.37);B(r,2.96,1.26,.03,'#c9cbcf',7.6,.97,-1.385,false);wallLamp(r,6.0,2.35,-1.3,0);wallLamp(r,9.2,2.35,-1.3,0);
+ B(outerS,2.9,1.2,.05,'#f7f7f5',7.6,1.0,-1.37);B(outerS,2.96,1.26,.03,'#c9cbcf',7.6,.97,-1.385,false);wallLamp(outerS,6.0,2.35,-1.3,0);wallLamp(outerS,9.2,2.35,-1.3,0);tallLamp(r,5.75,-1.0);tallLamp(r,9.45,-1.0);boardStand(r,7.6,-.95);
  plant(r,4.75,-.85,1.15);plant(r,11.2,-.75,1.15);
  // 서버실: 검은 랙 셋(불빛 깜빡임), 타일 바닥, 화분
  [12.45,13.2,13.95].forEach(x=>rack(r,x,1.45,0,leds));plant(r,14.6,1.6,.95);
@@ -549,25 +572,26 @@ function frogFloor(F,fi,g,leds){
  {const d=new T.Group();d.position.set(12.9,0,13.25);d.rotation.y=DESKR;r.add(d);B(d,2.0,1.02,.5,'#f2efea',0,0,.2);B(d,2.08,.05,.62,OAK,0,1.02,.14);for(const s of [-1,1])B(d,.06,1.02,.6,OAK,s*1.02,0,.14);B(d,1.9,.04,.55,OAK,0,.72,-.15);
   succulent(d,-.8,1.07,.2,1.2,POT);chair(d,0,-.65,Math.PI)}
  plant(r,14.4,12.7,1.0);plant(r,9.9,15.0,1.05);plant(r,6.2,13.0,1.05);
- [[-1.09,1.25,2.9,H,4.8,1.3],[-1.09,1.9,12.1,H,1.6,1.8],[6.0,1.85,-1.37,0,1.5,2.0],[9.2,1.85,-1.37,0,1.5,2.0],[4.1,1.3,15.0,Math.PI,1.4,1.7]].forEach(([x,y,z,ry,w,h])=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),GLOWM);m.position.set(x,y,z);m.rotation.y=ry;m.userData.mt=1;r.add(m)}); // 벽등·선반 조명 번짐
+ [[-1.09,1.25,2.9,H,4.8,1.3,1],[-1.09,1.9,12.1,H,1.6,1.8,1],[6.0,1.85,-1.37,0,1.5,2.0,1],[9.2,1.85,-1.37,0,1.5,2.0,1],[4.1,1.3,15.0,Math.PI,1.4,1.7,0]].forEach(([x,y,z,ry,w,h,ow])=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),GLOWM);m.position.set(x,y,z);m.rotation.y=ry;m.userData.mt=1;(ow?outerS:r).add(m)}); // 벽등·선반 조명 번짐
  // 층 표지
  const sign=Tag(.62);sign.position.set(-3.8,.25,8.5);r.add(sign);
- return {slab,edge,top,sign}}
+ return {slab,edge,top,sign,outerS,outerG}}
 function buildFloor(F,fi){
- const g=new T.Group();g.position.y=fi*GAP;scene.add(g);const leds=[];const {slab,edge,top,sign}=frogFloor(F,fi,g,leds);const r=g.children[0];
+ const g=new T.Group();g.position.y=fi*GAP;scene.add(g);const leds=[];const {slab,edge,top,sign,outerS,outerG}=frogFloor(F,fi,g,leds);const r=g.children[0];
  const mons=DESKPX.map((_,i)=>frogDesk(r,i,true));
  const dl=new T.Object3D(),dr=new T.Object3D(),lamp=new T.Object3D();g.add(dl,dr,lamp); // 엘리베이터 대신 나무 문으로 드나듦(움직임 자리만 남김)
  const pods=[];F.p.slice(0,6).forEach((_,pi)=>{const tc=TC[pi%TC.length],G=GROUPS[pi],plate=Tag(.34);plate.set(`${F.p[pi]} 팀`,tc,'#1a1206');plate.position.set(G.l.x,2.1,G.l.z);g.add(plate);
   pods.push({p:pi,tc,screens:G.s.map(q=>q.desk!=null?mons[q.desk]:null),lead:G.l.desk!=null?mons[G.l.desk]:null,plate})});
- const o={F,fi,g,slab,edge,top,pods,dl,dr,lamp,leds,sign,chars:[],elevUntil:0,taken:new Set()};mergeStatic(o);floorObjs.push(o);return o}
+ const o={F,fi,g,slab,edge,top,outerS,outerG,pods,dl,dr,lamp,leds,sign,chars:[],elevUntil:0,taken:new Set()};mergeStatic(o);floorObjs.push(o);return o}
 // 층마다 움직이지 않는 작은 물체(책상·의자·벽·창틀 등)를 재질별로 한 덩어리로 합쳐 그리는 횟수를 크게 줄인다
 function mergeStatic(o){const keep=new Set(),mark=v=>{if(v&&v.isObject3D&&v!==o.g)v.traverse(x=>keep.add(x))};
- [o.slab,o.edge,o.top,o.dl,o.dr,o.lamp,o.sign,...o.leds].forEach(mark);o.pods.forEach(p=>{p.screens.forEach(mark);mark(p.lead);mark(p.plate)});
- o.g.updateMatrixWorld(true);const inv=o.g.matrixWorld.clone().invert(),groups=new Map();
- o.g.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||keep.has(m)||Array.isArray(m.material)||(m.material.transparent&&!m.userData.mt)||m.material===scrOff)return;
+ [o.slab,o.edge,o.top,o.dl,o.dr,o.lamp,o.sign,o.outerS,o.outerG,...o.leds].forEach(mark);o.pods.forEach(p=>{p.screens.forEach(mark);mark(p.lead);mark(p.plate)});
+ o.g.updateMatrixWorld(true);mergeUnder(o.g,keep);mergeUnder(o.outerS,new Set());mergeUnder(o.outerG,new Set())} // 바깥 벽 두 벌도 각각 합친다
+function mergeUnder(root,keep){const inv=root.matrixWorld.clone().invert(),groups=new Map();
+ root.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||keep.has(m)||Array.isArray(m.material)||(m.material.transparent&&!m.userData.mt)||m.material===scrOff)return;
   const ga=m.geometry,key=m.material.uuid+'|'+m.castShadow+'|'+(ga.index?1:0)+'|'+Object.keys(ga.attributes).sort().join();(groups.get(key)||groups.set(key,[]).get(key)).push(m)});
  for(const ms of groups.values()){if(ms.length<2)continue;const mg=T.mergeGeometries(ms.map(m=>m.geometry.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld))),false);if(!mg)continue;
-  const mm=new T.Mesh(mg,ms[0].material);mm.castShadow=ms[0].castShadow;mm.receiveShadow=true;o.g.add(mm);ms.forEach(m=>m.parent.remove(m))}}
+  const mm=new T.Mesh(mg,ms[0].material);mm.castShadow=ms[0].castShadow;mm.receiveShadow=true;root.add(mm);ms.forEach(m=>m.parent.remove(m))}}
 FLOORS.forEach(buildFloor);
 // 엘리베이터 코어(분해 뷰에서 층을 잇는 유리 통로)
 const shaft=new T.Mesh(new T.BoxGeometry(1.4,GAP*8,1.1),new T.MeshStandardMaterial({color:'#cfd8e3',transparent:true,opacity:.09,roughness:.05,metalness:.4,depthWrite:false}));shaft.position.set(ELEV[0],GAP*4-.5,-5.6);scene.add(shaft);
@@ -675,7 +699,15 @@ async function idle(L){
   for(let k=0;k<10&&!pd.busy;k++)await wait(900);fo.taken.delete(i)}}
 
 // ---------- 업무 흐름: 대표 → 팀장 → 꼬마 직원 ----------
-function approve(ch,auto){if(!ch.alert)return;if(LIVE){say(ch,'Claude Code 창에서 승인해 주세요',2200);return}ch.alert=false;ch.state='일하는 중';ch.okRes&&ch.okRes();log(ch.fo,`${ch.fo.F.p[ch.team]} ${ch.label}: ${auto?'자동 승인(데모)':'대표 승인'} 후 계속`);say(ch,'감사합니다!',1400);render()}
+// 실제 연결에서는 사무실에서 승인할 수 없으므로, 무엇을 어디서 승인해야 하는지 크게 알려 준다
+function okShow(ch){const fo=ch.fo,pd=fo.pods[ch.team],s=pd&&pd.live&&pd.live.session,cloud=s&&s.src=='cloud';
+ const dir=s&&s.cwd?String(s.cwd).replace(/\//g,'\\'):'',what=ch.act&&ch.act!='승인 대기'?ch.act:(s&&s.msg)||'작업을 계속해도 되는지 허락';
+ $('okBox').innerHTML=`<h3>승인이 필요해요</h3><p><b>${fo.F.n}F ${esc(fo.F.p[ch.team])} 팀 · ${esc(ch.label)}</b></p><p>무엇을: <span class="w">${esc(what)}</span></p>`+
+  (cloud?`<p>어디서: <b>claude.ai</b>에서 이 일을 하는 작업 화면을 열고, 뜬 권한 요청에서 허용이나 거부를 누르세요.</p>`
+   :`<p>어디서: <b>이 PC의 Claude Code 창</b>${dir?` (폴더 <span class="w">${esc(dir)}</span>)`:''}에서 허용이나 거부를 누르세요.</p>`)+
+  `<p style="color:#aab">사무실 화면에서는 승인할 수 없어요. 승인하면 직원이 손을 내리고 다시 일해요.</p><button type="button" id="okClose">알겠어요</button>`;
+ $('okBox').hidden=false;$('okClose').onclick=()=>{$('okBox').hidden=true};say(ch,cloud?'claude.ai 에서 승인해 주세요':'Claude Code 창에서 승인해 주세요',4000)}
+function approve(ch,auto){if(!ch.alert)return;if(LIVE){okShow(ch);return}ch.alert=false;ch.state='일하는 중';ch.okRes&&ch.okRes();log(ch.fo,`${ch.fo.F.p[ch.team]} ${ch.label}: ${auto?'자동 승인(데모)':'대표 승인'} 후 계속`);say(ch,'감사합니다!',1400);render()}
 async function work(k,dur,needOk){
  k.typing=true;k.state='일하는 중';k.prog=0;const sc=k.fo.pods[k.team].screens[k.slot];if(sc)sc.material=scrOn;
  const t0=performance.now();let asked=false,pause=0;
@@ -695,7 +727,7 @@ async function run(fo,ti,task,mode,n){
  const kids=[];
  for(let k=0;k<n;k++){openElev(fo);const c=mkCh(fo,ti,'kid',k);c.slot=k;c.role=roles[k];c.state='출근 중';c.act=`${roles[k]} 맡음`;c.g.position.set(DOORW[0],0,DOORW[1]);face(c,0);kids.push(c);pd.kids=kids;
   say(c,'출근했습니다!',1500);log(fo,`${name} ${c.label} 출근 (${roles[k]})`);render();
-  walk(c,...staffSeat(pd.p,k)).then(ok=>{if(ok!==false){face(c,Math.PI);c.sit=true;c.state=c.state=='출근 중'?'자리 도착':c.state}});await wait(700)}
+  talk(pd,c,[[0,`${roles[k]} 부탁해요`],[1,'네, 바로 할게요!']]).then(()=>walk(c,...staffSeat(pd.p,k))).then(ok=>{if(ok!==false){face(c,Math.PI);c.sit=true;c.state=c.state=='출근 중'?'자리 도착':c.state}});await wait(700)}
  await new Promise(r=>{const iv=setInterval(()=>{if(kids.every(c=>c.sit)){clearInterval(iv);r()}},200)});
  L.act='진행 확인 중';
  const okIdx=Math.random()<.5?(Math.random()*n)|0:-1;
@@ -724,7 +756,7 @@ function syncTeam(fo,pd,ti,P){
  const st=s?s.state:'off';
  if(L.present&&!L.leaving){
   if(st=='working'||st=='waiting'){pd.busy=true;L.fin='';pd.task=s.action||'생각하는 중';
-   if(L.goal!=='seat'){L.goal='seat';walk(L,...leadSeat(pd.p)).then(ok=>{if(ok!==false){face(L,Math.PI);L.sit=true}})}
+   if(L.goal!=='seat'&&!L.talking){L.goal='seat';walk(L,...leadSeat(pd.p)).then(ok=>{if(ok!==false){face(L,Math.PI);L.sit=true}})}
    L.typing=st=='working'&&L.sit;L.alert=st=='waiting';L.state=st=='waiting'?'승인 대기':'일하는 중';L.act=st=='waiting'?(s.msg||'승인 대기'):(s.action||'생각하는 중');if(pd.lead)scrUp(pd.lead)}
   else{if(pd.busy){pd.busy=false;L.goal=null}L.alert=false;L.typing=false;
    const fin=s&&s.fin=='question'?'question':s&&s.fin=='done'&&Date.now()-(s.finT||0)<30*60e3?'done':'';
@@ -735,8 +767,8 @@ function syncTeam(fo,pd,ti,P){
   if(!k){const used=new Set(Object.values(pd.kmap).map(c=>c.slot));const slot=[0,1,2].find(i=>!used.has(i));const n=Object.keys(pd.kmap).length;
    k=mkCh(fo,ti,'kid',n);k.slot=slot;k.label=x.type;k.role=x.type;k.g.position.set(DOORW[0],0,DOORW[1]);face(k,0);openElev(fo);pd.kmap[x.id]=k;
    k.act=String(pd.agentInfo[x.type]||'').split(/[.。]/)[0].slice(0,24)||'맡은 일 하는 중';k.state='출근 중';say(k,'출근했습니다!',1500);log(fo,`${name} 직원 ${x.type} 출근`);
-   const seat=slot!=null?staffSeat(pd.p,slot):reportSpot(pd.p,n%3);
-   walk(k,...seat).then(ok=>{if(ok===false||k.leaving)return;face(k,Math.PI);k.sit=slot!=null;k.typing=true;if(k.state=='출근 중')k.state='일하는 중';if(slot!=null&&pd.screens[slot])pd.screens[slot].material=scrOn})}
+   const seat=slot!=null?staffSeat(pd.p,slot):reportSpot(pd.p,n%3);k.task=ask(L.act);
+   talk(pd,k,[[0,k.task?`${k.task} 부탁해요`:`${x.type} 일 부탁해요`],[1,`네, ${x.type} 제가 맡을게요!`],[0,'끝나면 보고해 주세요']]).then(()=>k.leaving?false:walk(k,...seat)).then(ok=>{if(ok===false||k.leaving)return;face(k,Math.PI);k.sit=slot!=null;k.typing=true;if(k.state=='출근 중')k.state='일하는 중';if(slot!=null&&pd.screens[slot])pd.screens[slot].material=scrOn})}
   k.alert=!!x.waiting;if(x.waiting){k.state='승인 대기';k.act=x.waiting}else if(k.state=='승인 대기')k.state='일하는 중'});
  Object.entries(pd.kmap).forEach(([id,k])=>{if(!k.staff&&!ids.has(id)&&!k.leaving){k.leaving=true;finishKid(fo,pd,id,k,name)}});
  syncStaff(fo,pd,ti,s,L,name);
@@ -753,10 +785,14 @@ function syncStaff(fo,pd,ti,s,L,name){
   if(!k)return;
   if(!on&&!k.leaving){k.leaving=true;k.typing=false;k.alert=false;k.sit=false;if(pd.screens[i])pd.screens[i].material=scrOff;k.state='퇴근 중';
    setTimeout(async()=>{await walk(k,DOORW[0]+(i-1)*.45,DOORW[1]);openElev(fo);fo.g.remove(k.g);fo.chars.splice(fo.chars.indexOf(k),1);delete pd.kmap[id];pd.kids=Object.values(pd.kmap);render()},i*1200);return}
-  if(k.leaving||!k.sit)return;
+  if(k.leaving||k.talking)return;
   // 목록에 없는 도구(MCP, Artifact 등)는 개발 담당, 도구 없이 생각만 할 때는 조사 담당이 일한다
   const tl=s?s.tool||'':'',ri=ROLES.findIndex(r=>r[1].test(tl)),who=ri>=0?ri:tl?1:0;
   const act=(st=='working'||st=='waiting')&&who===i;
+  if(act&&st=='working'&&!k.talking&&pd.lastWho!==i&&!pd.leadCh.talking&&pd.leadCh.present&&!pd.leadCh.leaving&&k.g.visible&&performance.now()-(pd.talkT||-1e9)>25e3){pd.lastWho=i;pd.talkT=performance.now();const job=ask(s.action)||role.replace(' 담당','');
+   talk(pd,k,[[0,`${job} 부탁해요`],[1,'네, 바로 할게요!']]).then(()=>{if(k.leaving)return;walk(k,...staffSeat(pd.p,i)).then(ok=>{if(ok===false||k.leaving)return;face(k,Math.PI);k.sit=true})});return}
+  if(act&&k.g.visible&&pd.leadCh.present)pd.lastWho=i;
+  if(!k.sit)return;
   k.typing=act&&st=='working';k.alert=act&&st=='waiting';k.state=act?(st=='waiting'?'승인 대기':'일하는 중'):'대기 중';k.act=act?(st=='waiting'?(s.msg||'승인 대기'):(s.action||role+' 일하는 중')):'자리에서 대기';
   if(pd.screens[i])scrUp(pd.screens[i])})}
 // 일하는 중에는 가만히 앉아만 있지 않고 동료 자리·팀장 자리·서버 랙·커피머신에 다녀온다
@@ -777,16 +813,27 @@ setInterval(()=>{const now=performance.now();for(const fo of floorObjs)for(const
  for(const k of pd.kids||[])if(!k.leaving&&k.sit&&(k.typing||k.staff)&&k.slot!=null)list.push([k,staffSeat(pd.p,k.slot)]);
  for(const [ch,seat] of list){if(ch.err||ch.alert)continue;if(!ch.nextErr){ch.nextErr=now+2000+Math.random()*5000;continue}
   if(now>ch.nextErr){ch.nextErr=now+(ch.typing?7000:10000)+Math.random()*8000;errand(fo,pd,ch,seat)}}}},1000);
+// 팀장과 직원이 팀장 자리 뒤 통로에서 1m 거리로 마주 서서 번갈아 말한다(팀마다 한 번에 한 대화)
+function talk(pd,k,lines){return pd.talkQ=(pd.talkQ||Promise.resolve()).then(async()=>{const L=pd.leadCh;
+ if(k.leaving&&!k.report||!k.g.visible)return;
+ if(!L.present||L.leaving){for(const [w,t] of lines)if(w)say(k,t,1800),await wait(1900);return}
+ L.talking=k.talking=true;L.err=k.err=false;L.goal='talk';const [lx,lz]=leadSeat(pd.p),ax=lx-DDIR[0]*.8,az=lz-DDIR[1]*.8,bx=ax+Math.cos(DESKR)*1.0,bz=az-Math.sin(DESKR)*1.0;
+ const ok=await Promise.all([walk(L,ax,az),walk(k,bx,bz)]);
+ if(!ok.includes(false)){face(L,Math.atan2(bx-ax,bz-az));face(k,Math.atan2(ax-bx,az-bz));
+  for(const [w,t] of lines){const who=w?k:L;say(who,t,2300);log(k.fo,`${who.label}: ${t}`);await wait(2400)}}
+ L.talking=k.talking=false;if(L.present&&!L.leaving){L.goal='seat';walk(L,...leadSeat(pd.p)).then(o=>{if(o!==false){face(L,Math.PI);L.sit=true}})}})}
+const ask=t=>String(t||'').replace(/\s*직원 부르는 중$/,'').replace(/(\S)는 중$/,'$1기').replace(/ 중$/,'').slice(0,30); // 'mascot.js 읽는 중' → 'mascot.js 읽기'
 async function finishKid(fo,pd,id,k,name){
  k.typing=false;k.alert=false;if(k.slot!=null&&pd.screens[k.slot])pd.screens[k.slot].material=scrOff;k.state='보고 중';
- await walk(k,...reportSpot(pd.p,k.slot??1));face(k,repFace(pd.p,k.slot??1));say(k,`${k.role} 끝났습니다`,1600);log(fo,`${name} 직원 ${k.role} 보고`);
- OUT.unshift({fo,name,task:`${k.role} 작업`,n:1,mode:'live',ok:false});drawOut();await wait(1700);
- if(pd.leadCh.present)say(pd.leadCh,'수고했어요!',1100);k.state='퇴근 중';say(k,'퇴근합니다!',1400);await wait(600);
+ k.report=true;log(fo,`${name} 직원 ${k.role} 보고`);
+ await talk(pd,k,[[1,`팀장님, ${k.role} 끝났습니다`],[1,k.task?`"${k.task}" 결과 정리해 뒀어요`:'결과 정리해 뒀어요'],[0,'수고했어요! 확인할게요']]);
+ OUT.unshift({fo,name,task:`${k.role} 작업`,n:1,mode:'live',ok:false});drawOut();
+ k.state='퇴근 중';say(k,'퇴근합니다!',1400);await wait(600);
  await walk(k,DOORW[0],DOORW[1]);openElev(fo);fo.g.remove(k.g);fo.chars.splice(fo.chars.indexOf(k),1);delete pd.kmap[id];pd.kids=Object.values(pd.kmap);render()}
 function drawOut(){$('out').innerHTML=OUT.length?OUT.slice(0,12).map((o,i)=>`<li><span>[${o.fo.F.n}F] ${esc(o.name)} · ${esc(o.task)}<span class="m">${o.mode=='live'?'서브 에이전트':o.mode=='seq'?'순차':'병렬'} · 결과물 ${o.n}개 · ${o.ok?'대표 확인 완료':'대표 확인 대기'}</span></span>${o.ok?'<span class="st r">완료</span>':`<button type="button" data-i="${i}">확인</button>`}</li>`).join(''):'<li><span class="m">아직 끝난 업무가 없어요.</span></li>'}
 $('out').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=OUT[+b.dataset.i];o.ok=true;log(o.fo,`대표가 "${o.task}" 결과물 최종 확인`);drawOut()});
 // ---------- 화면 전환 ----------
-const tween={on:false};let lastDraw=0,lastShadow=0;if(location.search.includes("dbg"))window.AO={R:()=>R,scene:()=>scene,cam:()=>cam,ctl:()=>ctl,tween,fl:()=>floorObjs,ss:staffSeat,ls:leadSeat,walk:(c,x,z)=>walk(c,x,z),door:DOORW,fit:()=>{const P=new T.Vector3(FITC.p[0]-OX,FITC.p[1]+Math.max(0,view)*GAP,FITC.p[2]-OZ),fw=new T.Vector3(0,0,-1).applyQuaternion(FITQ);return{pos:P.toArray(),q:FITQ.clone(),fov:FITFOV,tg:P.clone().addScaledVector(fw,30).toArray()}}}; // 시험용 화면 조정 손잡이
+const tween={on:false};let lastDraw=0,lastShadow=0;if(location.search.includes("dbg"))window.AO={talk:(a,b,c)=>talk(a,b,c),R:()=>R,scene:()=>scene,cam:()=>cam,ctl:()=>ctl,tween,fl:()=>floorObjs,ss:staffSeat,ls:leadSeat,walk:(c,x,z)=>walk(c,x,z),door:DOORW,fit:()=>{const P=new T.Vector3(FITC.p[0]-OX,FITC.p[1]+Math.max(0,view)*GAP,FITC.p[2]-OZ),fw=new T.Vector3(0,0,-1).applyQuaternion(FITQ);return{pos:P.toArray(),q:FITQ.clone(),fov:FITFOV,tg:P.clone().addScaledVector(fw,30).toArray()}}}; // 시험용 화면 조정 손잡이
 function fly(pos,tg,ms=1000){tween.on=true;tween.t0=performance.now();tween.ms=ms;tween.p0=cam.position.clone();tween.q0=ctl.target.clone();tween.p1=new T.Vector3(...pos);tween.q1=new T.Vector3(...tg)}
 // 층 화면: 원본 그림을 찍은 카메라와 같은 방향·화각에서 시작(화면 비율이 달라도 층 전체가 보이게 거리만 늘림). 돌리기·확대 가능
 const FITFOV=2*Math.atan(IMGH/2/FITC.f)*180/Math.PI;
@@ -794,7 +841,7 @@ function floorFit(ms=900){if(view<0)return;const a=cv.clientWidth/Math.max(1,cv.
  const P=new T.Vector3(FITC.p[0]-OX,FITC.p[1]+view*GAP,FITC.p[2]-OZ),fw=new T.Vector3(0,0,-1).applyQuaternion(FITQ),tg=P.clone().addScaledVector(fw,(view*GAP-P.y)/fw.y),pos=tg.clone().addScaledVector(fw,-P.distanceTo(tg)*k);
  if(ms)fly(pos.toArray(),tg.toArray(),ms);else{tween.on=false;cam.position.copy(pos);ctl.target.copy(tg)}}
 function setView(v){view=v;
- floorObjs.forEach(fo=>{fo.g.visible=v<0||fo.fi==v;fo.sign.visible=v<0;fo.pods.forEach(pd=>pd.plate.visible=true)});ctl.enabled=true;$('hint').textContent=v<0?'드래그 회전 · 휠 확대 · 층이나 직원을 누르세요':'드래그 회전 · 휠 확대 · 직원을 누르면 하는 일이 보여요 · 승인 대기 직원을 누르면 승인';
+ floorObjs.forEach(fo=>{fo.g.visible=v<0||fo.fi==v;fo.sign.visible=v<0;fo.pods.forEach(pd=>pd.plate.visible=true)});ctl.enabled=true;$('hint').textContent=v<0?'드래그 회전 · 휠 확대 · 층이나 직원을 누르세요':'드래그 회전 · 휠 확대 · 직원을 누르면 하는 일이 보여요 · '+(LIVE?'손든 직원을 누르면 어디서 승인할지 알려 줘요':'손든 직원을 누르면 승인');
  shaft.visible=car.visible=false;roof.visible=v<0;DECOR.forEach(d=>d.visible=v>=0);R.shadowMap.needsUpdate=true;
  sun.castShadow=v>=0;R.toneMappingExposure=v>=0?.95:1;WARM.forEach(l=>{l.intensity=v>=0?l.userData.i*4:0;l.position.y=(v<0?0:v*GAP)+l.position.y%GAP});scene.environmentIntensity=v>=0?.3:.9;HEMI.intensity=v>=0?.75:.6;sun.intensity=v>=0?2.6:3.0;cam.fov=v<0?40:FITFOV;cam.updateProjectionMatrix();
  if(v<0){fly([40,GAP*4+20,48],[0,GAP*4-.5,0]);$('crumb').innerHTML='<b>빌딩 전체</b> · 층을 누르면 그 층으로 들어가요';$('back').hidden=true;ctl.autoRotate=true}
@@ -835,11 +882,11 @@ function render(){
   setH('teams',floorObjs.slice().reverse().map(fo=>{const b=fo.pods.filter(p=>p.busy).length,a=fo.pods.reduce((s,p)=>s+p.kids.filter(k=>k.alert).length,0),k=fo.pods.reduce((s,p)=>s+p.kids.length,0);
    return `<li data-v="${fo.fi}"><span class="d" style="background:${a?'#ff5a5f':b?'#ff8a4c':'#6fe0a0'}"></span><span>${fo.F.n}F ${esc(fo.F.name)}<span class="m">팀 ${fo.pods.length} · 출근한 직원 ${k}</span></span><span class="st ${a?'a':b?'w':'r'}">${a?'승인 대기 '+a:b?'일하는 팀 '+b:'조용함'}</span></li>`}).join(''))}
  else{const fo=floorObjs[view];$('tTitle').textContent=`${fo.F.n}F 팀 현황`;
-  setH('teams',fo.pods.map((pd,i)=>{const [c,t]=teamState(pd),wk=pd.kids.filter(k=>k.alert)[0];
-   return `<li data-t="${i}" class="${selTeam===i?'sel':''}"><span class="d" style="background:${pd.tc}"></span><span>${esc(fo.F.p[i])} 팀<span class="m">${pd.busy?esc(pd.task)+' · 직원 '+pd.kids.length+'명':LIVE&&!pd.leadCh.present?'세션을 열면 팀장이 출근해요':'팀장 '+esc(pd.leadCh.act||'쉬는 중')}</span></span><span class="sb">${wk?`<button type="button" data-ok="${i}">승인</button>`:`<span class="st ${c}">${t}</span>`}${sessBtns(pd)}</span></li>`}).join(''))}
+  setH('teams',fo.pods.map((pd,i)=>{const [c,t]=teamState(pd),wk=[pd.leadCh,...pd.kids].filter(k=>k&&k.alert)[0];
+   return `<li data-t="${i}" class="${selTeam===i?'sel':''}"><span class="d" style="background:${pd.tc}"></span><span>${esc(fo.F.p[i])} 팀<span class="m">${pd.busy?esc(pd.task)+' · 직원 '+pd.kids.length+'명':LIVE&&!pd.leadCh.present?'세션을 열면 팀장이 출근해요':'팀장 '+esc(pd.leadCh.act||'쉬는 중')}</span></span><span class="sb">${wk?`<button type="button" data-ok="${i}">${LIVE?'승인 안내':'승인'}</button>`:`<span class="st ${c}">${t}</span>`}${sessBtns(pd)}</span></li>`}).join(''))}
  teamCard();orgStats();
  document.querySelectorAll('#elev button').forEach(b=>{const v=+b.dataset.v;b.setAttribute('aria-pressed',v==view);b.className=v<0?'all':'';if(v>=0){const fo=floorObjs[v];if(fo.pods.some(p=>p.leadCh?.alert||p.kids.some(k=>k.alert)))b.classList.add('a');else if(fo.pods.some(p=>p.leadCh?.present&&p.leadCh.fin=='question'))b.classList.add('q');else if(fo.pods.some(p=>p.busy||p.leadCh?.typing))b.classList.add('w');else if(fo.pods.some(p=>p.leadCh?.present&&p.leadCh.fin=='done'))b.classList.add('d');b.title={a:'승인 대기',q:'질문 · 답 기다림',w:'일하는 중',d:'일 끝남'}[[...b.classList].find(c=>'aqwd'.includes(c)&&c.length==1)]||''}})}
-$('teams').addEventListener('click',e=>{const sb=e.target.closest('[data-s]');if(sb){if(!sb.disabled)sessAct(sb.dataset.id,sb.dataset.s);return}const ok=e.target.closest('[data-ok]');if(ok){const pd=floorObjs[view].pods[+ok.dataset.ok];pd.kids.filter(k=>k.alert).forEach(k=>approve(k));return}
+$('teams').addEventListener('click',e=>{const sb=e.target.closest('[data-s]');if(sb){if(!sb.disabled)sessAct(sb.dataset.id,sb.dataset.s);return}const ok=e.target.closest('[data-ok]');if(ok){const pd=floorObjs[view].pods[+ok.dataset.ok];if(LIVE){const k=[pd.leadCh,...pd.kids].find(k=>k&&k.alert);if(k)okShow(k);return}pd.kids.filter(k=>k.alert).forEach(k=>approve(k));return}
  const li=e.target.closest('li');if(!li)return;if(li.dataset.v)setView(+li.dataset.v);else{selTeam=selTeam===+li.dataset.t?null:+li.dataset.t;if(selTeam!==null&&window.__cmdPick)__cmdPick(view,selTeam);if($('team'))$('team').value=`${view}-${li.dataset.t}`;render()}});
 $('f').addEventListener('submit',e=>{e.preventDefault();const [fi,ti]=$('team').value.split('-').map(Number),fo=floorObjs[fi],pd=fo.pods[ti];
  if(pd.busy){log(fo,`${fo.F.p[ti]} 팀은 지금 일하는 중이에요. 끝나면 다시 지시해 주세요.`);return}
@@ -855,11 +902,24 @@ cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];ctl.autoRotate=
 cv.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=cv.getBoundingClientRect();
  mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
  if(view<0){const hit=ray.intersectObjects(floorObjs.flatMap(fo=>[fo.slab,fo.top]))[0];if(hit)setView(hit.object.userData.floor);return}
- const fo=floorObjs[view],hit=ray.intersectObjects(fo.chars.filter(c=>c.g.visible).map(c=>c.body))[0];
- if(hit){const ch=hit.object.userData.ch;if(ch.alert){approve(ch);return}selTeam=ch.team;if(window.__cmdPick)__cmdPick(view,ch.team);if($('team'))$('team').value=`${view}-${ch.team}`;say(ch,ch.kind=='lead'?`${fo.F.p[ch.team]} 팀장입니다`:`${ch.role} 담당이에요`,1500);render()}});
+ const fo=floorObjs[view],vis=fo.chars.filter(c=>c.g.visible),hit=ray.intersectObjects(vis.map(c=>c.body))[0];
+ let pick=hit&&hit.object.userData.ch;
+ if(!pick){let best=40;const v=new T.Vector3();vis.forEach(c=>[.5,1.2,1.7,1.9].forEach(y=>{if(y>1.5&&!c.alert)return;c.g.getWorldPosition(v);v.y+=y;v.project(cam);const d=Math.hypot((v.x+1)/2*r.width-(e.clientX-r.left),(1-v.y)/2*r.height-(e.clientY-r.top));if(d<best){best=d;pick=c}}))}
+ if(pick){const ch=pick;if(ch.alert){approve(ch);return}selTeam=ch.team;if(window.__cmdPick)__cmdPick(view,ch.team);if($('team'))$('team').value=`${view}-${ch.team}`;say(ch,ch.kind=='lead'?`${fo.F.p[ch.team]} 팀장입니다`:`${ch.role} 담당이에요`,1500);render()}});
 
 // ---------- 매 프레임 ----------
 const clock=new T.Clock();let lastScr=0,lastSum=0;
+// 긴 글을 한 줄 20자 안팎으로 나눠 최대 n줄
+function wrapT(t,n){t=String(t);const out=[];while(t&&out.length<n){if(t.length<=24){out.push(t);t='';break}let i=t.lastIndexOf(' ',24);if(i<10)i=24;out.push(t.slice(0,i));t=t.slice(i).trim()}if(t)out[out.length-1]=out[out.length-1].slice(0,23)+'…';return out}
+// 글 상자끼리 화면에서 겹치면 중요한 것(승인 대기 > 팀장 > 직원 > 팀 표지)은 그대로 두고 나머지를 위로 비켜 놓는다
+const DV=new T.Vector3(),DWS=new T.Vector3();
+function declutter(fo){const W=R.domElement.clientWidth,Hh=R.domElement.clientHeight,tf=Math.tan(cam.fov*Math.PI/360),it=[];
+ fo.chars.forEach(c=>{if(c.g.visible&&c.st.visible)it.push([c.st,c.alert?0:c.kind=='lead'?1:selTeam===c.team?2:3])});
+ fo.pods.forEach(pd=>{if(pd.plate.visible)it.push([pd.plate,4])});
+ const pl=[];it.map(([sp,pr])=>{sp.center.y=0;sp.getWorldPosition(DV);const d=DV.distanceTo(cam.position),wpp=2*d*tf/Hh;sp.getWorldScale(DWS);DV.project(cam);
+  return{sp,pr,d,x:(DV.x+1)/2*W,y:(1-DV.y)/2*Hh,w:DWS.x/wpp,h:DWS.y/wpp}}).sort((a,b)=>a.pr-b.pr||a.d-b.d).forEach(o=>{let off=0;
+  for(let k=0;k<8;k++){const y1=o.y-off,y0=y1-o.h,hit=pl.find(p=>o.x-o.w/2<p.x1+3&&o.x+o.w/2>p.x0-3&&y0<p.y1+3&&y1>p.y0-3);if(!hit)break;off=o.y-hit.y0+4}
+  o.sp.center.y=-off/o.h;pl.push({x0:o.x-o.w/2,x1:o.x+o.w/2,y0:o.y-off-o.h,y1:o.y-off})})}
 function tick(){
  const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime,now=performance.now();
  if(tween.on){const k=Math.min(1,(now-tween.t0)/tween.ms),e=k<.5?2*k*k:1-((-2*k+2)**2)/2;cam.position.lerpVectors(tween.p0,tween.p1,e);ctl.target.lerpVectors(tween.q0,tween.q1,e);if(k>=1)tween.on=false}
@@ -874,7 +934,7 @@ function tick(){
   // 사람끼리 겹치지 않게: 앉은 사람은 그대로, 멈춰 선 사람은 0.75m 안으로 들어오면 비켜 섬
   {const cs=fo.chars.filter(c=>c.g.visible);for(let i=0;i<cs.length;i++)for(let j=i+1;j<cs.length;j++){const A=cs[i],Bc=cs[j],pa=A.g.position,pb=Bc.g.position;let dx=pb.x-pa.x,dz=pb.z-pa.z,d=Math.hypot(dx,dz);if(d>=.75)continue;
    const sa=A.sit&&!A.path.length,sb=Bc.sit&&!Bc.path.length;if(sa&&sb)continue;if(d<1e-3){dx=Math.cos(i+j);dz=Math.sin(i+j);d=1}
-   if(A.path.length&&Bc.path.length)continue; // 걷는 사람끼리는 밀지 않음(맴돌기 방지) — 같은 쪽으로 가면 아래 줄 서기로 간격 유지
+   if((A.path.length||sa)&&(Bc.path.length||sb))continue; // 걷는 사람끼리는 밀지 않음(맴돌기 방지) — 같은 쪽으로 가면 아래 줄 서기로 간격 유지
    const k=(.75-d)/d*.5,wa=sa?0:sb?1:.5,wb=1-wa;pa.x-=dx*k*wa;pa.z-=dz*k*wa;pb.x+=dx*k*wb;pb.z+=dz*k*wb}}
   for(const ch of fo.chars){
    const P=ch.g.position;let moving=false;
@@ -892,13 +952,19 @@ function tick(){
    ch.arms.forEach((a,i)=>{a.rotation.x=ch.alert?-2.9:ch.typing?-1.1+(i?Math.cos(t*22):Math.sin(t*22))*.08:moving?(i?w:-w)*.45:0;a.rotation.z=(i?1:-1)*(ch.alert?.25:.06)});
    if(ch.av)avPose(ch,moving,sitL,w);
    const showL=view>=0;
-   ch.name.visible=showL;if(showL)ch.name.set(ch.label,ch.kind=='lead'?fo.pods[ch.team].tc:'#1b2140',ch.kind=='lead'?'#1a1206':'#ffffff');
-   const sTxt=ch.alert?'승인 대기 · 누르면 승인':ch.prog!=null?`${ch.act} ${Math.round(ch.prog*100)}%`:ch.act;
-   ch.st.visible=showL&&!!sTxt&&(ch.alert||selTeam===ch.team||ch.prog!=null||ch.kind=='lead');
-   if(ch.st.visible)ch.st.set(sTxt,ch.alert?'#e0393e':'#0f1530ee',ch.alert?'#ffffff':'#cfe2ff');
-   ch.bub.visible=showL&&now<ch.sayUntil;if(ch.bub.visible)ch.bub.set(ch.say,'#ffffff','#151a2e',true);
-   ch.st.position.y=1.9;ch.bub.position.y=ch.st.visible?2.25:1.95}
+   ch.name.visible=false;ch.bub.visible=false;ch.st.visible=showL;
+   if(showL){const L=[[ch.label,ch.kind=='lead'?fo.pods[ch.team].tc:'#1b2140',ch.kind=='lead'?'#1a1206':'#ffffff']];
+    const det=ch.alert||selTeam===ch.team||ch.prog!=null||ch.kind=='lead';
+    if(now<ch.sayUntil&&!ch.alert)wrapT('💬 '+ch.say,2).forEach(l=>L.push([l,'#ffffffee','#151a2e']));
+    else if(ch.alert){L.push([LIVE?'✋ 승인 대기 · 누르면 안내':'✋ 승인 대기 · 누르면 승인','#e0393e','#ffffff']);if(ch.act&&ch.act!='승인 대기')wrapT(ch.act,2).forEach(l=>L.push([l,'#5a1418ee','#ffd2d4']))}
+    else if(det&&ch.act){const a=ch.prog!=null?`${ch.act} ${Math.round(ch.prog*100)}%`:ch.act;wrapT('▸ '+a,3).forEach(l=>L.push([l,'#0f1530ee','#ffe3a6']));
+     const H=ch.hist||[],pv=H.length>1?H[H.length-2]:'';if(pv&&pv!==ch.act&&(ch.typing||ch.kind=='lead'))L.push([('✓ '+pv).slice(0,24),'#0f1530cc','#8fa3c4'])}
+    else if(det&&ch.state)L.push([ch.state,'#0f1530cc','#cfe2ff']);
+    ch.st.lines(L)}
+   ch.st.position.y=1.55}
  }
+
+ if(view>=0)declutter(floorObjs[view]);
  if(car.visible){car.position.y+=((carGo*GAP)-car.position.y)*.04}
  if(now-lastSum>500){lastSum=now;floorObjs.forEach(fo=>{const w=fo.pods.filter(p=>p.busy).length,a=fo.pods.reduce((s,p)=>s+p.kids.filter(k=>k.alert).length,0);
   fo.sign.set(`${fo.F.n}F ${fo.F.name}${a?` · 승인 대기 ${a}`:w?` · 일하는 팀 ${w}`:''}`,a?'#e0393e':w?'#ff8a4c':'#e9ecf7',a?'#fff':'#1a1206')});render()}
